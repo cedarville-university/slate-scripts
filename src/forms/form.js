@@ -88,6 +88,7 @@ export function formControl(formSelector, { onSubmit = null } = {}) {
         if (![...questions].every(([, question]) => question.validate())) {
           e.preventDefault()
           e.stopImmediatePropagation()
+          return
         }
 
         // onSubmit
