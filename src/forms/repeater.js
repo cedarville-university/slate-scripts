@@ -35,7 +35,7 @@ function init(
     throw new TypeError('storage.parse must return an array of item objects')
   }
   const newItemFlags = items.map(() => false)
-  let newItemsCount = 0
+  const newItems = []
   const visibilityPreferences = { table: true, empty: true, action: true, ...visibility }
   const isDataKey = (key) => !['editAction', 'deleteAction', 'format'].includes(key)
   const columns = (keys ?? Object.keys(items[0] ?? {}))
@@ -136,7 +136,7 @@ function init(
     const showTable = visibilityPreferences.table && rows.length > 0
     const showEmpty = visibilityPreferences.empty && rows.length === 0 && emptyText != null
     const showAction = visibilityPreferences.action &&
-      (maxNewItems == null || newItemsCount < maxNewItems)
+      (maxNewItems == null || newItems.length < maxNewItems)
 
     if (showTable) showElements(thead)
     else hideElements(thead)
@@ -225,7 +225,7 @@ function init(
   }
 
   function addItem(item) {
-    if (maxNewItems != null && newItemsCount >= maxNewItems) {
+    if (maxNewItems != null && newItems.length >= maxNewItems) {
       throw new RangeError(
         `Cannot add more than ${maxNewItems} new items per form visit.`,
       )
@@ -234,7 +234,7 @@ function init(
     items.push(item)
     addRow(item)
     newItemFlags.push(true)
-    newItemsCount++
+    newItems.push(item)
     updateVisibility()
 
     saveItems()
@@ -256,7 +256,10 @@ function init(
       return false
     items.splice(index, 1)
     const [wasNew] = newItemFlags.splice(index, 1)
-    if (wasNew) newItemsCount--
+    if (wasNew) {
+      const newIndex = newItemFlags.slice(0, index).filter(Boolean).length
+      newItems.splice(newIndex, 1)
+    }
     removeRow(index)
     updateVisibility()
     return true
@@ -294,6 +297,7 @@ function init(
 
   const api = {
     items,
+    newItems,
     container,
     wrapper,
     tableWrapper,
@@ -333,3 +337,4 @@ function init(
 
   return api
 }
+

@@ -27,6 +27,7 @@
       target: event.target,
       value: input.value,
       items: api?.items.length,
+      newItems: api?.newItems.length,
       rows: api?.rows.length,
       renderedRows: form.querySelectorAll('tbody tr').length - 1,
       actionDisplay: api?.action.style.display,
@@ -55,6 +56,55 @@
     assert(events.length === 0 && changes() === 0, 'Initialization emitted an event')
   })
 
+  test('newItems stays live in the returned API and renderActions across additions and removals', ({ input, init }) => {
+    input.value = '[{"Name":"Existing"}]'
+    let captured
+    const api = init({ renderActions: ({ newItems }) => { captured = newItems } })
+    assert(captured === api.newItems && captured.length === 0, 'New items did not start empty or callback received a snapshot')
+    const first = { Name: 'First', deleteAction: {} }
+    const second = { Name: 'Second' }
+    api.addItem(first)
+    api.addItem(second)
+    assert(captured.length === 2 && captured[0] === first && captured[1] === second, 'Added objects or order differed')
+    api.removeItem(0)
+    assert(captured.length === 2, 'Removing an existing item removed a new item')
+    api.rows[0].row.querySelector('button').click()
+    assert(captured.length === 1 && captured[0] === second, 'Built-in delete did not update new items')
+    api.removeLastNewItem()
+    assert(captured.length === 0, 'Removing the last new item left stale data')
+    api.addItem(first)
+    api.addItem(second)
+    api.removeLastItem()
+    assert(captured.length === 1 && captured[0] === first, 'Removing the last item removed the wrong new item')
+    api.removeNewItems()
+    assert(captured === api.newItems && captured.length === 0, 'Bulk removal replaced or left stale new items')
+    api.removeItem(-1)
+    api.addRow({ Name: 'Display only' })
+    api.removeRow(0)
+    assert(captured.length === 0, 'No-op or rendering-only methods changed new items')
+  })
+
+  test('newItems tracks positions even when the same object is added more than once', ({ init }) => {
+    const shared = { Name: 'Shared' }
+    const middle = { Name: 'Middle' }
+    const api = init({ storage: { parse: () => [shared] } })
+    api.addItem(shared)
+    api.addItem(middle)
+    api.addItem(shared)
+    api.removeItem(3)
+    assert(api.newItems.length === 2 && api.newItems[0] === shared && api.newItems[1] === middle, 'Removed the wrong occurrence of a shared object')
+    api.removeItem(0)
+    assert(api.newItems.length === 2, 'Existing shared object was counted as new')
+  })
+
+  test('reinitialization treats saved additions as existing items', ({ input, init }) => {
+    const first = init()
+    first.addItem({ Name: 'Saved' })
+    first.wrapper.remove()
+    const next = init()
+    assert(next.items.length === 1 && next.newItems.length === 0, 'Saved addition remained new in the next session')
+  })
+
   test('add emits exactly one bubbling input after storage, rows, and limits update', ({ input, init, events, changes }) => {
     const api = init({ maxNewItems: 1 })
     api.addItem({ Name: 'New', deleteAction: { label: 'Delete' } })
@@ -62,6 +112,7 @@
     const saved = events[0]
     assert(saved.target === input && saved.value === '[{"Name":"New"}]', 'Event target or serialized data differed')
     assert(saved.items === 1 && saved.rows === 1 && saved.renderedRows === 1, 'Event fired before rows and items updated')
+    assert(saved.newItems === 1, 'Event fired before new items updated')
     assert(saved.actionDisplay === 'none', 'Event fired before limit visibility updated')
     let threw = false
     try { api.addItem({ Name: 'Blocked' }) } catch (error) { threw = error instanceof RangeError }
@@ -93,6 +144,7 @@
     assert(events.length === 1 && changes() === 0, 'Delete did not emit one input')
     assert(events[0].value === '[]' && events[0].rows === 0 && events[0].renderedRows === 0, 'Delete listener saw stale state')
     assert(events[0].actionDisplay === '', 'Add action was not restored before notification')
+    assert(events[0].newItems === 0, 'Delete listener saw stale new items')
   })
 
   test('bulk removal emits once with the final state and retains existing items', ({ input, init, events, changes }) => {
@@ -105,6 +157,7 @@
     assert(events.length === 1 && changes() === 0, 'Bulk removal emitted intermediate events')
     assert(events[0].value === '[{"Name":"Existing"}]', 'Bulk removal lost existing items')
     assert(events[0].rows === 1 && events[0].renderedRows === 1 && events[0].items === 1, 'Bulk notification saw intermediate state')
+    assert(events[0].newItems === 0, 'Bulk notification saw stale new items')
     api.removeNewItems()
     assert(events.length === 1, 'No-op bulk removal emitted an event')
   })
@@ -187,3 +240,4 @@
   results.textContent = `${lines.join('\n')}\n${lines.length - failures}/${lines.length} passed`
   document.documentElement.dataset.testStatus = failures ? 'failed' : 'passed'
 </script>
+

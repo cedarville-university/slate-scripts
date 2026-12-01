@@ -491,6 +491,7 @@ reasons.toggle('action');
 The returned API exposes:
 
 - `items`: live array of item objects. Use item methods rather than mutating the array directly.
+- `newItems`: live array containing only items added during this initialization that are still present, in item order. Starts empty even when stored items exist, and stays synchronized through the item methods. Also available in `renderActions`; captured references stay current. Item objects are shared with `items`, including action configurations. Use item methods rather than mutating either array directly. Reinitializing starts a new session, so previously saved additions become existing items.
 - `addItem(item)`, `removeItem(index)`, `removeLastItem()`: manage saved items. Indexes are zero-based; invalid removal indexes do nothing.
 - `removeLastNewItem()`: removes the most recently added item still present from this initialization, or does nothing if none remain. Existing items are preserved. Available in `renderActions` and returns the repeater API for chaining.
 - `removeNewItems()`: removes all items added during this initialization while preserving existing items. Does nothing if none remain. Available in `renderActions` and returns the repeater API for chaining; counts, storage, and visibility update automatically.
@@ -515,3 +516,4 @@ To run the validation trigger regression checks, serve the repository through a 
 Open `http://localhost:8000/tests/repeater.test.html` to run the repeater event and validation integration checks.
 
 Serve the repository through a local HTTP server and open `test-page.html`. That page imports `./src/forms/index.js` and demonstrates editable and read-only forms. Keep the `forms` and `helpers` folder structure intact when hosting the source so relative imports continue to resolve.
+
