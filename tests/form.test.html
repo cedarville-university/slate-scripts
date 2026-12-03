@@ -1,6 +1,6 @@
 <!doctype html>
 <meta charset="utf-8">
-<title>formControl validation tests</title>
+<title>formControl tests</title>
 <pre id="results">Running…</pre>
 <script type="module">
   import { formControl } from '../src/forms/form.js'
@@ -514,6 +514,98 @@
     fire(question.input, 'change')
     assert(!invalid(question) && legacyCleanup === 1 && wideCleanup === 1, 'Legacy question-wide clear failed')
     unsubscribe()
+  })
+
+  const flushMutations = () => new Promise((resolve) => queueMicrotask(resolve))
+  const makeConfirmation = () => {
+    const confirmation = document.createElement('div')
+    confirmation.setAttribute('data-slate-submit-success', '')
+    return confirmation
+  }
+
+  const submitTest = async (name, run) => {
+    const wrapper = document.createElement('div')
+    const form = document.createElement('form')
+    form.action = `${location.origin}/?cmd=form_edit`
+    form.innerHTML = `
+      <div class="form_question"><label>Reason</label><input></div>
+      <button type="button" class="default">Save</button>
+    `
+    wrapper.append(form)
+    document.body.append(wrapper)
+    try {
+      await run({ form, wrapper, submit: () => form.querySelector('button.default').click() })
+      lines.push(`PASS ${name}`)
+    } catch (error) {
+      failures++
+      lines.push(`FAIL ${name}: ${error.message}`)
+    } finally {
+      wrapper.remove()
+    }
+  }
+
+  await submitTest('reports a new confirmation once after an allowed submit', async ({ form, wrapper, submit }) => {
+    const confirmations = []
+    let submitCalls = 0
+    formControl(form, {
+      onSubmit: () => { submitCalls++ },
+      onSuccessfulSubmit: (result) => confirmations.push(result),
+    })
+    wrapper.append(makeConfirmation())
+    await flushMutations()
+    submit()
+    wrapper.append(document.createElement('span'))
+    await flushMutations()
+    assert(submitCalls === 1 && confirmations.length === 0, 'A stale confirmation or unrelated change reported success')
+
+    const confirmation = makeConfirmation()
+    form.replaceWith(confirmation)
+    await flushMutations()
+    assert(confirmations.length === 1, 'New confirmation did not report success')
+    assert(confirmations[0].form === form && confirmations[0].confirmation === confirmation, 'Callback received the wrong elements')
+    wrapper.append(makeConfirmation())
+    await flushMutations()
+    assert(confirmations.length === 1, 'Success fired again after confirmation')
+  })
+
+  await submitTest('ignores blocked submits and supports a custom confirmation and container', async ({ form, wrapper, submit }) => {
+    const inner = document.createElement('div')
+    wrapper.append(inner)
+    inner.append(form)
+    let validationPasses = false
+    let submitAllowed = false
+    let successfulSubmits = 0
+    let submitCalls = 0
+    formControl(form, {
+      onSubmit: () => { submitCalls++; return submitAllowed },
+      onSuccessfulSubmit: () => { successfulSubmits++ },
+      successContainer: wrapper,
+      successSelector: '[data-confirmation]:not([hidden])',
+    }).question('Reason', ({ question }) => {
+      question.addValidator(() => validationPasses || 'A reason is required')
+    })
+    const confirmation = document.createElement('p')
+    confirmation.setAttribute('data-confirmation', '')
+    wrapper.append(confirmation)
+
+    submit()
+    confirmation.textContent = 'Still editing'
+    await flushMutations()
+    assert(submitCalls === 0 && successfulSubmits === 0, 'Validation failure reached a submission handler')
+
+    validationPasses = true
+    submit()
+    confirmation.textContent = 'Cancelled'
+    await flushMutations()
+    assert(submitCalls === 1 && successfulSubmits === 0, 'Cancelled submission reported success')
+
+    confirmation.hidden = true
+    submitAllowed = true
+    submit()
+    inner.remove()
+    confirmation.hidden = false
+    await flushMutations()
+    assert(submitCalls === 2 && successfulSubmits === 1, 'Custom confirmation did not report success')
   })
 
   results.textContent = `${lines.join('\n')}\n${lines.length - failures}/${lines.length} passed`
