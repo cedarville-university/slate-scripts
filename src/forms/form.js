@@ -1,7 +1,15 @@
 import { isEditing } from '../helpers/forms.js'
 import { questionValidation } from './validation.js'
 
-export function formControl(formSelector, { onSubmit = null } = {}) {
+export function formControl(
+  formSelector,
+  {
+    onSubmit = null,
+    onSuccessfulSubmit = null,
+    successSelector = '[data-slate-submit-success]',
+    successContainer = null,
+  } = {},
+) {
   const id = crypto.randomUUID()
   const form =
     formSelector instanceof HTMLFormElement
@@ -11,6 +19,16 @@ export function formControl(formSelector, { onSubmit = null } = {}) {
   if (!form) throw new Error(`Form could not be found using: ${formSelector}`)
   if (!(form instanceof HTMLFormElement))
     throw new Error('controlForm only operates on form elements')
+
+  const watchForSuccess =
+    onSuccessfulSubmit == null
+      ? null
+      : watchSubmitConfirmation(
+          form,
+          onSuccessfulSubmit,
+          successContainer ?? form.parentElement,
+          successSelector,
+        )
 
   form.dataset.controlId = id
   form.dataset.control = 'form'
@@ -91,11 +109,12 @@ export function formControl(formSelector, { onSubmit = null } = {}) {
           return
         }
 
-        // onSubmit
         if (onSubmit?.() === false) {
           e.preventDefault()
           e.stopImmediatePropagation()
+          return
         }
+        watchForSuccess?.()
       },
       true,
     )
@@ -146,5 +165,37 @@ export function formControl(formSelector, { onSubmit = null } = {}) {
 
       return this
     },
+  }
+}
+
+function watchSubmitConfirmation(form, callback, container, selector) {
+  if (typeof callback !== 'function') {
+    throw new TypeError('onSuccessfulSubmit must be a function')
+  }
+  if (
+    !(container instanceof Element) || container === form || !container.contains(form)
+  ) {
+    throw new TypeError('successContainer must be an ancestor of the form')
+  }
+  if (typeof selector !== 'string' || !selector.trim()) {
+    throw new TypeError('successSelector must be a nonempty CSS selector')
+  }
+  // Check the selector during registration, before wiring the submit button.
+  container.querySelector(selector)
+
+  let existingConfirmations
+  const observer = new MutationObserver(() => {
+    const confirmation = [...container.querySelectorAll(selector)]
+      .find((element) => !existingConfirmations.has(element))
+    if (!confirmation) return
+
+    observer.disconnect()
+    callback({ form, confirmation })
+  })
+
+  return () => {
+    observer.disconnect()
+    existingConfirmations = new Set(container.querySelectorAll(selector))
+    observer.observe(container, { childList: true, subtree: true, attributes: true })
   }
 }

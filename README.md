@@ -104,7 +104,7 @@ Place this in **Edit Scripts/Styles** to generate a slug while someone edits the
 
 ## API notes
 
-### `formControl(formSelector, { onSubmit = null } = {})`
+### `formControl(formSelector, options = {})`
 
 Accepts a CSS selector or an `HTMLFormElement`. Its methods can be chained:
 
@@ -238,7 +238,19 @@ When clearing depends on an operation succeeding, call `.clearErrors()` after th
 
 #### Submission behavior
 
-Validation still runs automatically when the form's `button.default` is clicked. All validators on each question run, but questions are checked in order only until the first failing question. The click is blocked on failure. Event-trigger conditions do not prevent submission validation. The optional form-level `onSubmit()` callback runs after that validation attempt, including when validation fails, and can also block the click by returning `false`. For other submission paths, call the questions' `.validate()` methods explicitly.
+Validation runs when the form's `button.default` is clicked. All validators on each question run, and questions are checked in order until the first failing question. Event-trigger conditions do not prevent submission validation. Once validation passes, the optional `onSubmit()` callback runs before the form sends. Return `false` from it to cancel the attempt. For other submission paths, call the questions' `.validate()` methods explicitly.
+
+For embedded forms that replace their fields with a confirmation, register `onSuccessfulSubmit({ form, confirmation })`. The callback runs once when a new element matching the success selector appears after an allowed submit click. If the form replaces itself, `form` is the original element and `confirmation` is the new element.
+
+```js
+formControl('#your-form-id', {
+  onSuccessfulSubmit({ confirmation }) {
+    console.log(confirmation.textContent)
+  },
+})
+```
+
+By default, add `data-slate-submit-success` to an element in the Slate success confirmation. Set `successSelector` to use a CSS selector for existing success markup. The observer watches the form's parent by default. Pass `successContainer` as a stable ancestor element if Slate replaces the form's immediate wrapper too. A confirmation that already matches the selector when the user submits is ignored.
 
 ### `datepicker(inputSelector, options)`
 
