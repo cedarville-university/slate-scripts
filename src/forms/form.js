@@ -4,6 +4,7 @@ import { questionValidation } from './validation.js'
 export function formControl(
   formSelector,
   {
+    onReady = null,
     onSubmit = null,
     onSuccessfulSubmit = null,
     successSelector = '[data-slate-submit-success]',
@@ -20,6 +21,7 @@ export function formControl(
   if (!(form instanceof HTMLFormElement))
     throw new Error('controlForm only operates on form elements')
 
+  let isReady = false
   const watchForSuccess =
     onSuccessfulSubmit == null
       ? null
@@ -125,6 +127,14 @@ export function formControl(
     _submitButton: submitButton,
     _questions: questions,
     _isEditing: editing,
+    ready() {
+      if (!isReady) {
+        isReady = true
+        onReady?.({ form })
+      }
+
+      return this
+    },
     style(styles) {
       Object.assign(form.style, styles)
 

@@ -523,7 +523,7 @@
     return confirmation
   }
 
-  const submitTest = async (name, run) => {
+  const formTest = async (name, run) => {
     const wrapper = document.createElement('div')
     const form = document.createElement('form')
     form.action = `${location.origin}/?cmd=form_edit`
@@ -544,7 +544,28 @@
     }
   }
 
-  await submitTest('reports a new confirmation once after an allowed submit', async ({ form, wrapper, submit }) => {
+  await formTest('reports readiness once after explicit setup', ({ form }) => {
+    const calls = []
+    const control = formControl(form, {
+      onReady: ({ form: readyForm }) => calls.push(readyForm),
+    }).question('Reason', ({ question }) => {
+      question.input.value = 'Configured'
+    })
+
+    assert(calls.length === 0, 'Ready ran before .ready()')
+    assert(control.ready() === control, '.ready() did not return the controller')
+    assert(calls.length === 1 && calls[0] === form, 'Ready did not receive the configured form')
+    assert(calls[0].querySelector('input').value === 'Configured', 'Field setup was missing')
+    control.ready()
+    assert(calls.length === 1, 'Ready ran more than once')
+  })
+
+  await formTest('allows explicit readiness without a callback', ({ form }) => {
+    const control = formControl(form)
+    assert(control.ready() === control, '.ready() should be chainable without a callback')
+  })
+
+  await formTest('reports a new confirmation once after an allowed submit', async ({ form, wrapper, submit }) => {
     const confirmations = []
     let submitCalls = 0
     formControl(form, {
@@ -568,7 +589,7 @@
     assert(confirmations.length === 1, 'Success fired again after confirmation')
   })
 
-  await submitTest('ignores blocked submits and supports a custom confirmation and container', async ({ form, wrapper, submit }) => {
+  await formTest('ignores blocked submits and supports a custom confirmation and container', async ({ form, wrapper, submit }) => {
     const inner = document.createElement('div')
     wrapper.append(inner)
     inner.append(form)

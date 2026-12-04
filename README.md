@@ -112,6 +112,19 @@ Accepts a CSS selector or an `HTMLFormElement`. Its methods can be chained:
 - `.questions(callback)` supplies a collection whose `.style(styles, applyTo)` method styles all discovered questions.
 - `.style(styles)` applies an inline style object to the form.
 - `.addStyles(css)` appends CSS scoped to the form using `@scope`.
+- `.ready()` signals that the caller has finished configuring the form. The first call invokes the optional `onReady({ form })` callback. Call it at the end of your setup chain.
+
+```js
+formControl('#your-form-id', {
+  onReady({ form }) {
+    form.dispatchEvent(new Event('form-ready', { bubbles: true }))
+  },
+})
+  .question('Reason', ({ question }) => {
+    question.input.required = true
+  })
+  .ready()
+```
 
 Each question exposes `question` (the question container), `label`, `input`, `.style(styles, applyTo = 'input')`, `.on(event, handler, options)`, and `.effect(callback)`. Style targets are `'input'`, `'label'`, and `'question'`. `.on()` returns an unsubscribe function. `.effect()` runs immediately and again when the original input emits an `input` event.
 
